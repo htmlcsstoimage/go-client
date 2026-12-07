@@ -61,6 +61,45 @@ func (c *Client) CreateRecording(ctx context.Context, request RecordingRequest) 
 	return &result, nil
 }
 
+// RecordingBatchRequest creates one recording per variation using optional shared settings.
+type RecordingBatchRequest struct {
+	Variations     []RecordingRequest `json:"variations"`
+	DefaultOptions RecordingRequest   `json:"default_options,omitempty"`
+}
+
+// RecordingBatchResult contains newly created recordings in variation order.
+type RecordingBatchResult struct {
+	Recordings []Recording `json:"recordings"`
+}
+
+// CreateRecordingBatch creates an HTML or URL recording for each variation.
+// An empty variation list succeeds without making a request.
+func (c *Client) CreateRecordingBatch(ctx context.Context, request *RecordingBatchRequest) (*RecordingBatchResult, error) {
+	if request == nil {
+		return nil, fmt.Errorf("hcti: recording batch request is required")
+	}
+	if len(request.Variations) == 0 {
+		return &RecordingBatchResult{Recordings: []Recording{}}, nil
+	}
+	var result RecordingBatchResult
+	if err := c.do(ctx, http.MethodPost, "/v1/recording/batch", nil, request, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (r *RecordingBatchResult) validateResponse() string {
+	if r.Recordings == nil {
+		return "missing recordings array"
+	}
+	for i := range r.Recordings {
+		if problem := r.Recordings[i].validateResponse(); problem != "" {
+			return fmt.Sprintf("recordings[%d]: %s", i, problem)
+		}
+	}
+	return ""
+}
+
 // FetchRecordingStatus fetches lifecycle status once. HTTP 202 is a successful status fetch.
 func (c *Client) FetchRecordingStatus(ctx context.Context, id string) (*RecordingStatusResponse, error) {
 	var result RecordingStatusResponse

@@ -192,6 +192,29 @@ For MP4 or WebM, set `RecordingOptions.Audio` to `hcti.RecordingAssetAudio{Asset
 
 A status fetch makes one request. HTTP 200 and 202 both return status information; `ready`, `failed`, and `cancelled` are terminal states. A status this client version does not recognize decodes as `hcti.RecordingStatusUnknown`. An error can describe an earlier, retryable attempt. A successful status fetch can report a failed recording.
 
+### Create a batch of recordings
+
+Record a page at two viewport sizes. Both variations inherit the shared URL and duration. Each gets its own recording ID and media URL in request order. [Batch recording API reference](https://docs.htmlcsstoimage.com/getting-started/using-the-api/#batch-recording-creation)
+
+```go
+batch, err := client.CreateRecordingBatch(ctx, &hcti.RecordingBatchRequest{
+    DefaultOptions: &hcti.URLRecordingRequest{
+        URL: "https://example.com/",
+        RecordingOptions: hcti.RecordingOptions{DurationMS: 3000, ViewportWidth: hcti.Ptr(1280), ViewportHeight: hcti.Ptr(720)},
+    },
+    Variations: []hcti.RecordingRequest{
+        &hcti.URLRecordingRequest{},
+        &hcti.URLRecordingRequest{RecordingOptions: hcti.RecordingOptions{ViewportWidth: hcti.Ptr(390), ViewportHeight: hcti.Ptr(844)}},
+    },
+})
+if err != nil {
+    return err
+}
+for _, recording := range batch.Recordings {
+    fmt.Println(recording.RecordingURL)
+}
+```
+
 See the [recording guide](https://docs.htmlcsstoimage.com/getting-started/recordings/), [actions reference](https://docs.htmlcsstoimage.com/parameters/actions/), and [trigger reference](https://docs.htmlcsstoimage.com/parameters/trigger/) for the timeline, output options, and examples.
 
 ## Signed URLs

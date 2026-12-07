@@ -430,7 +430,7 @@ type HTMLRecordingRequest struct {
 	GoogleFonts GoogleFonts `json:"google_fonts,omitempty"`
 	// HTML HTML document or fragment to record. Fragments are rendered in a wrapper document. See
 	// https://docs.htmlcsstoimage.com/parameters/html/
-	HTML string `json:"html"`
+	HTML string `json:"html,omitempty"`
 }
 
 func (*HTMLRecordingRequest) recordingRequest() {}
@@ -439,7 +439,7 @@ func (*HTMLRecordingRequest) recordingRequest() {}
 type URLRecordingRequest struct {
 	RecordingOptions
 	// URL Public HTTP or HTTPS URL to record. See https://docs.htmlcsstoimage.com/parameters/url/
-	URL string `json:"url"`
+	URL string `json:"url,omitempty"`
 	// BlockConsentBanners Attempt to hide cookie and consent banners before recording. See
 	// https://docs.htmlcsstoimage.com/guides/advanced/blocking-cookie-banners/
 	BlockConsentBanners *bool `json:"block_consent_banners,omitempty"`

@@ -7,6 +7,45 @@ import (
 	"strconv"
 )
 
+// MarshalJSON omits deduplication settings without changing the caller's requests.
+func (r RecordingBatchRequest) MarshalJSON() ([]byte, error) {
+	type wire RecordingBatchRequest
+	batch := wire{Variations: make([]RecordingRequest, len(r.Variations))}
+	for i, variation := range r.Variations {
+		item, err := recordingBatchItem(variation)
+		if err != nil {
+			return nil, err
+		}
+		batch.Variations[i] = item
+	}
+	if r.DefaultOptions != nil {
+		defaults, err := recordingBatchItem(r.DefaultOptions)
+		if err != nil {
+			return nil, err
+		}
+		batch.DefaultOptions = defaults
+	}
+	return json.Marshal(batch)
+}
+
+func recordingBatchItem(request RecordingRequest) (RecordingRequest, error) {
+	switch item := request.(type) {
+	case *HTMLRecordingRequest:
+		if item != nil {
+			copy := *item
+			copy.DedupeDurationSeconds = nil
+			return &copy, nil
+		}
+	case *URLRecordingRequest:
+		if item != nil {
+			copy := *item
+			copy.DedupeDurationSeconds = nil
+			return &copy, nil
+		}
+	}
+	return nil, fmt.Errorf("hcti: recording batch item is required")
+}
+
 // MarshalJSON writes a JSON number for unitless distances and a unit-suffixed string otherwise.
 func (d ScrollDistance) MarshalJSON() ([]byte, error) {
 	if math.IsNaN(d.Value) || math.IsInf(d.Value, 0) || d.Value <= 0 {

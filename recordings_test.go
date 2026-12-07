@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -45,6 +46,39 @@ func TestCreateRecordingHTML(t *testing.T) {
 	}
 	if request.GoogleFonts[0] != " Roboto " {
 		t.Fatal("mutated input")
+	}
+}
+
+func TestCreateRecordingBatch(t *testing.T) {
+	defaults := &HTMLRecordingRequest{HTML: "<p>Demo</p>", RecordingOptions: RecordingOptions{DurationMS: 3000, DedupeDurationSeconds: Ptr(10)}}
+	second := strings.ReplaceAll(recordingCreated, "recording-id", "second-id")
+	c := testClient(t, 200, `{"recordings":[`+recordingCreated+`,`+second+`]}`, func(r *http.Request) {
+		if r.Method != "POST" || r.URL.Path != "/v1/recording/batch" {
+			t.Fatal(r.Method, r.URL)
+		}
+		want := map[string]any{
+			"default_options": map[string]any{"html": "<p>Demo</p>", "duration_ms": float64(3000)},
+			"variations": []any{
+				map[string]any{"duration_ms": float64(0)},
+				map[string]any{"url": "https://example.com", "duration_ms": float64(0), "actions": []any{}},
+			},
+		}
+		if body := recordingBody(t, r); !reflect.DeepEqual(body, want) {
+			t.Fatal(body)
+		}
+	})
+	result, err := c.CreateRecordingBatch(context.Background(), &RecordingBatchRequest{DefaultOptions: defaults, Variations: []RecordingRequest{
+		&HTMLRecordingRequest{}, &URLRecordingRequest{URL: "https://example.com", RecordingOptions: RecordingOptions{Actions: []RecordingAction{}}},
+	}})
+	if err != nil || len(result.Recordings) != 2 || result.Recordings[0].ID != "recording-id" || result.Recordings[1].ID != "second-id" {
+		t.Fatal(result, err)
+	}
+	if defaults.DedupeDurationSeconds == nil {
+		t.Fatal("mutated default options")
+	}
+	empty, err := c.CreateRecordingBatch(context.Background(), &RecordingBatchRequest{})
+	if err != nil || len(empty.Recordings) != 0 {
+		t.Fatal(empty, err)
 	}
 }
 
@@ -290,6 +324,10 @@ func TestRecordingErrorsAndCancellation(t *testing.T) {
 	operations := map[string]func(*Client, context.Context) error{
 		"create": func(c *Client, ctx context.Context) error {
 			_, err := c.CreateRecording(ctx, &URLRecordingRequest{URL: "https://example.com", RecordingOptions: RecordingOptions{DurationMS: 1000}})
+			return err
+		},
+		"create batch": func(c *Client, ctx context.Context) error {
+			_, err := c.CreateRecordingBatch(ctx, &RecordingBatchRequest{Variations: []RecordingRequest{&URLRecordingRequest{}}})
 			return err
 		},
 		"status": func(c *Client, ctx context.Context) error {
